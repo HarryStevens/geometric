@@ -148,6 +148,37 @@ function offsetScale(polygonA, polygonB) {
 }
 
 /**
+ * @param {Polygon} havePoints
+ * @param {{ start: Point, end: Point, startKey: string, endKey: string, angle: number }} boundary
+ * @returns {{ start: Point, end: Point, startKey: string, endKey: string, angle: number }}
+ */
+function normalizeBoundary(havePoints, boundary) {
+  let newStart = null, newEnd = null;
+
+  for (const point of havePoints) {
+    if (pointsEqual(boundary.start, point)) {
+      newStart = point;
+    }
+    if (pointsEqual(boundary.end, point)) {
+      newEnd = point;
+    }
+  }
+
+  if (newStart) {
+    boundary = { ...boundary, start: newStart, startKey: pointKey(newStart) };
+  } else {
+    havePoints.push(boundary.start);
+  }
+  if (newEnd) {
+    boundary = { ...boundary, end: newEnd, endKey: pointKey(newEnd) };
+  } else {
+    havePoints.push(boundary.end);
+  }
+
+  return boundary;
+}
+
+/**
  * @param {"union" | "intersection" | "difference" | "xor"} operation
  * @param {Polygon} polygonA
  * @param {Polygon} polygonB
@@ -157,11 +188,12 @@ function offsetScale(polygonA, polygonB) {
 function buildBoundarySegments(operation, polygonA, polygonB, scale) {
   const splitEdgesA = splitPolygonEdges(polygonA, polygonB);
   const splitEdgesB = splitPolygonEdges(polygonB, polygonA);
+  const havePoints = [];
   const segments = [];
   const seen = new Set();
 
   for (const segment of splitEdgesA.concat(splitEdgesB)) {
-    const boundary = orientBoundarySegment(
+    let boundary = orientBoundarySegment(
       operation,
       polygonA,
       polygonB,
@@ -171,6 +203,8 @@ function buildBoundarySegments(operation, polygonA, polygonB, scale) {
     if (!boundary) {
       continue;
     }
+
+    boundary = normalizeBoundary(havePoints, boundary);
 
     const key = directedSegmentKey([boundary.start, boundary.end]);
     if (!seen.has(key)) {
