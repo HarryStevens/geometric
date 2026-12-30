@@ -613,16 +613,6 @@ function segmentKey(segment) {
 }
 
 /**
- * Creates a stable directed key for a segment represented by start/end points.
- *
- * @param {[import("../types.js").Point, import("../types.js").Point]} segment
- * @returns {string}
- */
-function directedSegmentKey(segment) {
-  return `${pointKey(segment[0])}>${pointKey(segment[1])}`;
-}
-
-/**
  * Projects a point onto a line segment.
  * See https://harryjstevens.com/geometric/examples/point-to-line/
  *
@@ -772,6 +762,22 @@ function offsetScale(polygonA, polygonB) {
 }
 
 /**
+ * Reuse a boundary vertex before computing keys and angles. Interpolating
+ * the same crossing on different edges can round to opposite sides of zero.
+ *
+ * @param {Point[]} vertices
+ * @param {Point} point
+ * @returns {Point}
+ */
+function boundaryVertex(vertices, point) {
+  const match = vertices.find((vertex) => pointsEqual(vertex, point));
+  if (match) return match;
+
+  vertices.push(point);
+  return point;
+}
+
+/**
  * @param {"union" | "intersection" | "difference" | "xor"} operation
  * @param {Polygon} polygonA
  * @param {Polygon} polygonB
@@ -781,6 +787,8 @@ function offsetScale(polygonA, polygonB) {
 function buildBoundarySegments(operation, polygonA, polygonB, scale) {
   const splitEdgesA = splitPolygonEdges(polygonA, polygonB);
   const splitEdgesB = splitPolygonEdges(polygonB, polygonA);
+  /** @type {Point[]} */
+  const vertices = [];
   const segments = [];
   const seen = new Set();
 
@@ -791,12 +799,13 @@ function buildBoundarySegments(operation, polygonA, polygonB, scale) {
       polygonB,
       segment,
       scale,
+      vertices,
     );
     if (!boundary) {
       continue;
     }
 
-    const key = directedSegmentKey([boundary.start, boundary.end]);
+    const key = segmentKey(boundary);
     if (!seen.has(key)) {
       seen.add(key);
       segments.push(boundary);
@@ -852,9 +861,17 @@ function splitPolygonEdges(polygon, otherPolygon) {
  * @param {Polygon} polygonB
  * @param {{ start: Point, end: Point }} segment
  * @param {number} scale
+ * @param {Point[]} vertices
  * @returns {{ start: Point, end: Point, startKey: string, endKey: string, angle: number } | null}
  */
-function orientBoundarySegment(operation, polygonA, polygonB, segment, scale) {
+function orientBoundarySegment(
+  operation,
+  polygonA,
+  polygonB,
+  segment,
+  scale,
+  vertices,
+) {
   const center = lineMidpoint([segment.start, segment.end]);
   const direction = subtract(segment.end, segment.start);
   const length = magnitude(direction);
@@ -893,8 +910,15 @@ function orientBoundarySegment(operation, polygonA, polygonB, segment, scale) {
     return null;
   }
 
-  const start = leftInside ? segment.start : segment.end;
-  const end = leftInside ? segment.end : segment.start;
+  const start = boundaryVertex(
+    vertices,
+    leftInside ? segment.start : segment.end,
+  );
+  const end = boundaryVertex(
+    vertices,
+    leftInside ? segment.end : segment.start,
+  );
+  if (start === end) return null;
 
   return {
     start,
