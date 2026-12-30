@@ -1,9 +1,8 @@
 ## [3.0.10](https://github.com/HarryStevens/geometric/compare/v3.0.9...v3.0.10) (2026-12-30)
 
-
 ### Bug Fixes
 
-* normalize polygon endpoints before computing boundary keys and angles ([5aa5673](https://github.com/HarryStevens/geometric/commit/5aa5673cf4ac4f28d84e7044217b535b790d2582))
+- normalize polygon endpoints before computing boundary keys and angles ([5aa5673](https://github.com/HarryStevens/geometric/commit/5aa5673cf4ac4f28d84e7044217b535b790d2582))
 
 ## [3.0.9](https://github.com/HarryStevens/geometric/compare/v3.0.8...v3.0.9) (2026-06-19)
 
